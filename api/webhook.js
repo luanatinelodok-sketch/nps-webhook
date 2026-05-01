@@ -1,6 +1,9 @@
 const AC_API_URL = process.env.AC_API_URL;
 const AC_API_KEY = process.env.AC_API_KEY;
 
+const NPS_NOTA_FIELD_ID = "525";
+const NPS_GRUPO_FIELD_ID = "526";
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -21,8 +24,7 @@ export default async function handler(req, res) {
     }
 
     const nota = parseInt(npsResponse.answer);
-    const grupo =
-      nota >= 9 ? "Promotor" : nota >= 7 ? "Neutro" : "Detrator";
+    const grupo = nota >= 9 ? "Promotor" : nota >= 7 ? "Neutro" : "Detrator";
 
     const searchRes = await fetch(
       `${AC_API_URL}/api/3/contacts?email=${encodeURIComponent(customer.email)}`,
@@ -37,19 +39,6 @@ export default async function handler(req, res) {
 
     const contactId = contact.id;
 
-    const fieldsRes = await fetch(`${AC_API_URL}/api/3/fields?limit=100`, {
-      headers: { "Api-Token": AC_API_KEY },
-    });
-    const fieldsData = await fieldsRes.json();
-    const fields = fieldsData?.fields || [];
-
-    const notaField = fields.find((f) => f.perstag === "NPS_NOTA");
-    const grupoField = fields.find((f) => f.perstag === "NPS_GRUPO");
-
-    if (!notaField || !grupoField) {
-      return res.status(500).json({ error: "Campos NPS_NOTA ou NPS_GRUPO não encontrados no ActiveCampaign" });
-    }
-
     const updateRes = await fetch(
       `${AC_API_URL}/api/3/contacts/${contactId}`,
       {
@@ -61,8 +50,8 @@ export default async function handler(req, res) {
         body: JSON.stringify({
           contact: {
             fieldValues: [
-              { field: notaField.id, value: String(nota) },
-              { field: grupoField.id, value: grupo },
+              { field: NPS_NOTA_FIELD_ID, value: String(nota) },
+              { field: NPS_GRUPO_FIELD_ID, value: grupo },
             ],
           },
         }),
@@ -70,7 +59,7 @@ export default async function handler(req, res) {
     );
 
     const updateData = await updateRes.json();
-    return res.status(200).json({ success: true, contactId, nota, grupo, updateData });
+    return res.status(200).json({ success: true, contactId, nota, grupo });
 
   } catch (err) {
     console.error(err);
